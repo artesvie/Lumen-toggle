@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Switch Reimagined — 스위치에서 출발한 디지털 토글 인터페이스</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0F1115;
+    --paper: #1A1D24;
+    --ink: #F5F5F0;
+    --muted: #8A8E96;
+    --line: #2A2E36;
+    --accent: #FFD166;
+    --on: #FFD166;
+    --off: #3A3F49;
+    --warm-glow: radial-gradient(circle at center, rgba(255, 209, 102, 0.35), transparent 60%);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    font-family: 'Pretendard', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    overflow-x: hidden;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.6s ease;
+  }
+  body.is-on { background: #1B1A12; }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 36px 20px 60px;
+    position: relative;
+  }
+  .glow-layer {
+    position: fixed;
+    inset: 0;
+    background: var(--warm-glow);
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body.is-on .glow-layer { opacity: 1; }
+
+  .hero {
+    text-align: center;
+    max-width: 720px;
+    margin-bottom: 28px;
+    z-index: 1;
+  }
+  .badge {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--accent);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    font-weight: 700;
+    margin-bottom: 14px;
+    text-transform: uppercase;
+  }
+  .hero h1 {
+    font-size: clamp(26px, 4.8vw, 36px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    margin-bottom: 10px;
+  }
+  .hero p {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+    max-width: 460px;
+    margin: 0 auto;
+  }
+
+  .device {
+    width: 360px;
+    max-width: calc(100vw - 40px);
+    min-height: 560px;
+    background: var(--paper);
+    border-radius: 32px;
+    border: 1px solid var(--line);
+    padding: 28px 22px 30px;
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .status-row .state-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    background: var(--off);
+    border-radius: 999px;
+    font-weight: 700;
+    color: var(--ink);
+    transition: all 0.3s ease;
+  }
+  .state-pill .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #6E6E6E;
+    transition: all 0.3s ease;
+  }
+  body.is-on .state-pill { background: var(--accent); color: #2A2102; }
+  body.is-on .state-pill .dot { background: #2A2102; box-shadow: 0 0 8px var(--accent); }
+
+  .label-room {
+    margin-top: 28px;
+    font-size: 14px;
+    color: var(--muted);
+    letter-spacing: 0.4px;
+  }
+  .label-name {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    margin-top: 4px;
+    color: var(--ink);
+  }
+
+  /* ===== SWITCH ===== */
+  .switch-area {
+    margin-top: 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+  .switch-track {
+    width: 110px;
+    height: 200px;
+    background: #2A2E36;
+    border-radius: 30px;
+    position: relative;
+    border: 1px solid #353A44;
+    box-shadow: inset 0 4px 16px rgba(0,0,0,0.6);
+    cursor: pointer;
+    transition: background 0.3s ease;
+  }
+  body.is-on .switch-track { background: #3D3520; border-color: #57461E; }
+
+  .switch-knob {
+    position: absolute;
+    left: 8px; right: 8px;
+    height: 92px;
+    background: linear-gradient(180deg, #E8E8E2, #B8B8B0);
+    border-radius: 24px;
+    top: 100px;
+    box-shadow:
+      0 6px 14px rgba(0,0,0,0.5),
+      inset 0 1px 0 rgba(255,255,255,0.4);
+    transition: top 0.32s cubic-bezier(0.4, 0.7, 0.2, 1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    color: #444;
+    font-weight: 700;
+  }
+  body.is-on .switch-knob {
+    top: 8px;
+    background: linear-gradient(180deg, #FFF4D0, #FFD166);
+    color: #5A4500;
+    box-shadow:
+      0 6px 14px rgba(255, 209, 102, 0.4),
+      inset 0 1px 0 rgba(255,255,255,0.6);
+  }
+  .switch-knob::after {
+    content: "OFF";
+    transition: opacity 0.3s ease;
+  }
+  body.is-on .switch-knob::after { content: "ON"; }
+
+  .switch-hint {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ===== ENERGY / DIMMER ===== */
+  .energy-section {
+    margin-top: 30px;
+    padding: 16px 14px;
+    background: #15171D;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+  }
+  .energy-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .energy-value {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .dim-track {
+    width: 100%;
+    height: 6px;
+    background: #2A2E36;
+    border-radius: 3px;
+    position: relative;
+    cursor: pointer;
+    margin-bottom: 14px;
+  }
+  .dim-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    width: 70%;
+    transition: width 0.15s ease;
+  }
+  .dim-knob {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    left: 70%;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    pointer-events: none;
+  }
+
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .meta-row span b { color: var(--ink); font-weight: 700; }
+
+  /* ===== LOG ===== */
+  .log {
+    margin-top: 18px;
+    padding: 10px 12px;
+    background: #0F1115;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    max-height: 70px;
+    overflow-y: auto;
+    line-height: 1.6;
+  }
+  .log .row { white-space: nowrap; }
+  .log .row .t { color: var(--accent); margin-right: 6px; }
+
+  /* ===== FOOTER ===== */
+  .footer-info {
+    margin-top: 30px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.6;
+    max-width: 480px;
+    z-index: 1;
+  }
+  .footer-info .row {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .footer-info .row span {
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .dot-mini {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  /* Reset Btn */
+  .reset-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 10px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    z-index: 200;
+    transition: transform 0.15s ease;
+  }
+  .reset-btn:hover { transform: translateY(-2px); }
+</style>
+</head>
+<body>
+<div class="glow-layer"></div>
+
+<div class="stage">
+
+  <div class="hero">
+    <span class="badge">Switch Reimagined · Interactive Prototype</span>
+    <h1>물리적 토글에서 출발한 디지털 인터페이스</h1>
+    <p>벽 스위치의 작동 원리를 추상화한 후, 디지털 환경에서 같은 본질을 가진 토글·디머·상태 피드백 시스템으로 확장한 프로토타입입니다. 스위치를 탭하거나 슬라이드해서 직접 만져보세요.</p>
+  </div>
+
+  <div class="device">
+    <div class="status-row">
+      <span>거실 등 · ROOM 01</span>
+      <span class="state-pill"><span class="dot"></span><span id="stateText">OFF</span></span>
+    </div>
+
+    <div class="label-room">현재 상태</div>
+    <div class="label-name" id="bigState">꺼짐</div>
+
+    <div class="switch-area">
+      <div class="switch-track" id="switchTrack" onclick="toggleSwitch()" role="button" aria-label="스위치 토글">
+        <div class="switch-knob" id="switchKnob"></div>
+      </div>
+      <div class="switch-hint" id="switchHint">탭하면 켜져요</div>
+    </div>
+
+    <div class="energy-section">
+      <div class="energy-label">
+        <span>밝기 · BRIGHTNESS</span>
+        <span class="energy-value" id="dimValue">70%</span>
+      </div>
+      <div class="dim-track" id="dimTrack">
+        <div class="dim-fill" id="dimFill"></div>
+        <div class="dim-knob" id="dimKnob"></div>
+      </div>
+      <div class="meta-row">
+        <span>누적 점등 시간 <b id="totalTime">00:00</b></span>
+        <span>전환 횟수 <b id="toggleCount">0</b></span>
+      </div>
+    </div>
+
+    <div class="log" id="logBox">
+      <div class="row"><span class="t">[00:00]</span>대기 상태로 초기화됨</div>
+    </div>
+  </div>
+
+  <div class="footer-info">
+    <div>상태 토글 · 누적 시간 측정 · 밝기 제어 — 물리 스위치의 작동 본질을 디지털로 확장한 인터페이스</div>
+    <div class="row">
+      <span><span class="dot-mini"></span> 탭 = 상태 전환</span>
+      <span><span class="dot-mini"></span> 드래그 = 출력 조절</span>
+      <span><span class="dot-mini"></span> 로그 = 시스템 피드백</span>
+    </div>
+  </div>
+</div>
+
+<button class="reset-btn" onclick="resetAll()">↻ 초기화</button>
+
+<script>
+  // ===== State =====
+  let isOn = false;
+  let brightness = 70;
+  let toggleCount = 0;
+  let totalSeconds = 0;
+  let tickInterval = null;
+  let startTime = 0;
+
+  function toggleSwitch() {
+    isOn = !isOn;
+    toggleCount++;
+    document.body.classList.toggle('is-on', isOn);
+    document.getElementById('stateText').textContent = isOn ? 'ON' : 'OFF';
+    document.getElementById('bigState').textContent = isOn ? '켜짐' : '꺼짐';
+    document.getElementById('switchHint').textContent = isOn ? '다시 탭하면 꺼져요' : '탭하면 켜져요';
+    document.getElementById('toggleCount').textContent = toggleCount;
+
+    if (isOn) {
+      startTime = Date.now();
+      tickInterval = setInterval(updateTimer, 1000);
+      log(`전등 ON · 밝기 ${brightness}%`);
+    } else {
+      clearInterval(tickInterval);
+      log(`전등 OFF`);
+    }
+  }
+
+  function updateTimer() {
+    if (!isOn) return;
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const current = totalSeconds + elapsed;
+    const mm = String(Math.floor(current / 60)).padStart(2, '0');
+    const ss = String(current % 60).padStart(2, '0');
+    document.getElementById('totalTime').textContent = `${mm}:${ss}`;
+  }
+
+  // ===== Dimmer =====
+  const dimTrack = document.getElementById('dimTrack');
+  const dimFill = document.getElementById('dimFill');
+  const dimKnob = document.getElementById('dimKnob');
+  let dragging = false;
+
+  function setBrightness(pct) {
+    brightness = Math.max(0, Math.min(100, Math.round(pct)));
+    dimFill.style.width = brightness + '%';
+    dimKnob.style.left = brightness + '%';
+    document.getElementById('dimValue').textContent = brightness + '%';
+    // Adjust glow intensity
+    document.querySelector('.glow-layer').style.opacity = isOn ? (brightness / 100) : 0;
+  }
+
+  function handleDrag(e) {
+    if (!dragging) return;
+    const rect = dimTrack.getBoundingClientRect();
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+    const pct = (x / rect.width) * 100;
+    setBrightness(pct);
+  }
+
+  dimTrack.addEventListener('mousedown', (e) => {
+    dragging = true;
+    handleDrag(e);
+    if (isOn) log(`밝기 조절 시작`);
+  });
+  dimTrack.addEventListener('touchstart', (e) => {
+    dragging = true;
+    handleDrag(e);
+    if (isOn) log(`밝기 조절 시작`);
+  });
+  document.addEventListener('mousemove', handleDrag);
+  document.addEventListener('touchmove', handleDrag);
+  document.addEventListener('mouseup', () => {
+    if (dragging) { dragging = false; if (isOn) log(`밝기 ${brightness}%로 설정`); }
+  });
+  document.addEventListener('touchend', () => {
+    if (dragging) { dragging = false; if (isOn) log(`밝기 ${brightness}%로 설정`); }
+  });
+
+  // ===== Log =====
+  function log(msg) {
+    const box = document.getElementById('logBox');
+    const current = document.getElementById('totalTime').textContent;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<span class="t">[${current}]</span>${msg}`;
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function resetAll() {
+    if (tickInterval) clearInterval(tickInterval);
+    isOn = false;
+    brightness = 70;
+    toggleCount = 0;
+    totalSeconds = 0;
+    document.body.classList.remove('is-on');
+    document.getElementById('stateText').textContent = 'OFF';
+    document.getElementById('bigState').textContent = '꺼짐';
+    document.getElementById('switchHint').textContent = '탭하면 켜져요';
+    document.getElementById('toggleCount').textContent = '0';
+    document.getElementById('totalTime').textContent = '00:00';
+    setBrightness(70);
+    document.getElementById('logBox').innerHTML = '<div class="row"><span class="t">[00:00]</span>대기 상태로 초기화됨</div>';
+  }
+
+  // ===== Keyboard =====
+  document.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleSwitch(); }
+    if (e.key === 'r' || e.key === 'R') resetAll();
+    if (e.key === 'ArrowUp') setBrightness(brightness + 5);
+    if (e.key === 'ArrowDown') setBrightness(brightness - 5);
+  });
+
+  // Init
+  setBrightness(brightness);
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v833ccba57c9e4d2798f2e76cebdd09a11778172276447" integrity="sha512-57MDmcccJXYtNnH+ZiBwzC4jb2rvgVCEokYN+L/nLlmO8rfYT/gIpW2A569iJ/3b+0UEasghjuZH/ma3wIs/EQ==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
